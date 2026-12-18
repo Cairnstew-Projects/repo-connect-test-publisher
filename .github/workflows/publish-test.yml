@@ -1,0 +1,44 @@
+name: Publish repo-connect test event
+
+run-name: "publish repo-connect.test -> repo-connect-test-subscriber"
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload:
+        description: JSON object passed as the event data
+        required: false
+        default: '{"from":"repo1-action"}'
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out publisher manifest
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install repo-connect
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install "git+https://github.com/Cairnstew-Projects/repo-connect@main"
+
+      - name: Validate topology and dispatch to subscriber
+        env:
+          REPO_CONNECT_TOKEN: ${{ secrets.REPO_CONNECT_TOKEN }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+          PAYLOAD: ${{ inputs.payload }}
+        run: |
+          repo-connect validate --manifest repo-connect.toml
+          repo-connect topics --manifest repo-connect.toml
+          repo-connect publish repo-connect.test \
+            --manifest repo-connect.toml \
+            --source "$GITHUB_REPOSITORY" \
+            --payload "$PAYLOAD"
